@@ -1,0 +1,58 @@
+
+name: AetherSX2 PS3 Toolchain ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+
+    env:
+      PS3DEV: ${{ github.workspace }}/ps3dev-install
+      PSL1GHT: ${{ github.workspace }}/ps3dev-install
+      PS3DEV_BUILD_DIR: ${{ github.workspace }}/build
+      LOCAL_TOOLCHAIN_BUILD: "1"
+      NO_SAVANNAH: "1"
+
+    steps:
+      - name: Checkout PS3DEV
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake bash bison flex \
+            gcc g++ make git \
+            libelf-dev libgmp-dev libncurses-dev \
+            libssl-dev libtool libtool-bin \
+            patch pkg-config python3 python3-dev \
+            subversion texinfo wget zlib1g-dev \
+            bzip2 clang
+
+      - name: Build PS3DEV from source
+        run: |
+          ./build-all.sh
+
+      - name: Verify compilers
+        run: |
+          "$PS3DEV/ppu/bin/ppu-gcc" --version
+          "$PS3DEV/spu/bin/spu-gcc" --version
+
+      - name: Package ARM64 toolchain
+        run: |
+          tar -czf ps3dev-linux-ARM64.tar.gz \
+            -C "$(dirname "$PS3DEV")" \
+            "$(basename "$PS3DEV")"
+
+      - name: Upload toolchain
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps3dev-linux-ARM64
+          path: ps3dev-linux-ARM64.tar.gz
+          if-no-files-found: error
